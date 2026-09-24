@@ -1,11 +1,13 @@
 import os
 import json
+import smtplib
 import razorpay
 import qrcode
 import base64
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ElementTree
+from email.message import EmailMessage
 from io import BytesIO
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
@@ -14,7 +16,16 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///agrimart.db'
+
+def get_database_uri():
+    database_url = os.getenv('DATABASE_URL', '').strip()
+    if database_url:
+        if database_url.startswith('postgres://'):
+            database_url = database_url.replace('postgres://', 'postgresql://', 1)
+        return database_url
+    return 'sqlite:///agrimart.db'
+
+app.config['SQLALCHEMY_DATABASE_URI'] = get_database_uri()
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 razorpay_client = razorpay.Client(auth=(os.getenv('RAZORPAY_KEY_ID', ''), os.getenv('RAZORPAY_KEY_SECRET', '')))
@@ -301,6 +312,77 @@ def order_response(order):
         'deliveryPartnerLiveLocation': None,
         'createdAt': order.created_at.isoformat() if order.created_at else '',
     }
+
+
+def build_assignment_email(order, delivery_partner_name, delivery_partner_email, farmer_name, farmer_phone, farmer_city, farmer_photo):
+    farmer_photo_html = f'<img src="{farmer_photo}" alt="Farmer profile" style="width: 120px; height: 120px; border-radius: 14px; object-fit: cover; border: 1px solid #dfe7ea; margin-top: 8px;">' if farmer_photo else '<p style="margin-top: 10px; color: #53676b;">No farmer photo was provided.</p>'
+    subject = f'New delivery assignment for Order #{order.id}'
+    text_body = (
+        f'Hi {delivery_partner_name},\n\n'
+        f'You have been assigned to deliver for farmer {farmer_name}.\n'
+        f'Order ID: #{order.id}\n'
+        f'Farmer name: {farmer_name}\n'
+        f'Farmer phone: {farmer_phone}\n'
+        f'Farmer city: {farmer_city}\n'
+        f'Product: {order.product_name}\n'
+        f'Delivery address: {order.delivery_address or "Not provided"}\n'
+        f'Customer contact: {order.phone or "Not provided"}\n\n'
+        'Please contact the farmer to confirm the pickup or delivery details.'
+    )
+    html_body = f'''
+    <html>
+      <body style="font-family: Arial, sans-serif; background: #f7f2ea; color: #17252b; padding: 24px;">
+        <div style="max-width: 640px; margin: 0 auto; background: #fff; border-radius: 18px; padding: 28px; border: 1px solid #e8e0d8;">
+          <div style="font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #477f89; margin-bottom: 12px;">Delivery assignment</div>
+          <h2 style="margin: 0 0 12px; font-size: 28px;">New delivery assignment</h2>
+          <p style="margin: 0 0 18px; color: #53676b;">Hi {delivery_partner_name}, you have been assigned to deliver for the farmer below.</p>
+          <div style="display: flex; gap: 18px; align-items: center; flex-wrap: wrap;">
+            <div>{farmer_photo_html}</div>
+            <div>
+              <p style="margin: 0 0 8px;"><strong>Farmer name:</strong> {farmer_name}</p>
+              <p style="margin: 0 0 8px;"><strong>Phone number:</strong> {farmer_phone}</p>
+              <p style="margin: 0 0 8px;"><strong>City:</strong> {farmer_city}</p>
+              <p style="margin: 0;"><strong>Product:</strong> {order.product_name}</p>
+            </div>
+          </div>
+          <div style="margin-top: 20px; background: #f4fafb; border-radius: 12px; padding: 14px 16px;">
+            <p style="margin: 0 0 6px;"><strong>Delivery address:</strong> {order.delivery_address or 'Not provided'}</p>
+            <p style="margin: 0;"><strong>Customer contact:</strong> {order.phone or 'Not provided'}</p>
+          </div>
+          <p style="margin-top: 20px; color: #53676b;">Please contact the farmer to confirm the pickup or delivery details.</p>
+        </div>
+      </body>
+    </html>
+    '''
+    return subject, text_body, html_body
+
+
+def send_assignment_email(order, delivery_partner_name, delivery_partner_email, farmer_name, farmer_phone, farmer_city, farmer_photo):
+    if not delivery_partner_email:
+        return {'sent': False, 'preview': None, 'error': 'No delivery partner email was provided.'}
+    subject, text_body, html_body = build_assignment_email(order, delivery_partner_name, delivery_partner_email, farmer_name, farmer_phone, farmer_city, farmer_photo)
+    smtp_host = os.getenv('SMTP_HOST', '').strip()
+    if not smtp_host:
+        return {'sent': False, 'preview': {'subject': subject, 'body': html_body, 'to': delivery_partner_email}, 'error': 'SMTP is not configured. Email preview is ready.'}
+    message = EmailMessage()
+    message['Subject'] = subject
+    message['From'] = os.getenv('SMTP_FROM', 'noreply@agrimart.local')
+    message['To'] = delivery_partner_email
+    message.set_content(text_body)
+    message.add_alternative(html_body, subtype='html')
+    try:
+        port = int(os.getenv('SMTP_PORT', '587'))
+        with smtplib.SMTP(smtp_host, port, timeout=20) as server:
+            if os.getenv('SMTP_USE_TLS', 'true').strip().lower() in {'1', 'true', 'yes', 'on'}:
+                server.starttls()
+            username = os.getenv('SMTP_USERNAME', '').strip()
+            password = os.getenv('SMTP_PASSWORD', '').strip()
+            if username and password:
+                server.login(username, password)
+            server.send_message(message)
+        return {'sent': True, 'preview': {'subject': subject, 'body': html_body, 'to': delivery_partner_email}, 'message': 'Assignment email sent successfully.'}
+    except Exception as exc:
+        return {'sent': False, 'preview': {'subject': subject, 'body': html_body, 'to': delivery_partner_email}, 'error': f'Email delivery failed: {exc}'}
 
 
 @app.post('/api/auth/register')
@@ -616,6 +698,32 @@ def update_vendor_order(order_id):
 
     db.session.commit()
     return jsonify({'order': order_response(order)}), 200
+
+
+@app.post('/api/vendor/orders/<int:order_id>/assignment-email')
+def send_order_assignment_email(order_id):
+    vendor = Account.query.filter_by(id=request.args.get('accountId'), role='vendor').first()
+    if not vendor:
+        return jsonify({'error': 'Vendor account not found.'}), 404
+    order = Order.query.get(order_id)
+    if not order:
+        return jsonify({'error': 'Order not found.'}), 404
+    product = Product.query.get(order.product_id)
+    if not product or product.vendor_id != vendor.id:
+        return jsonify({'error': 'Order not found or unauthorized.'}), 404
+
+    data = request.get_json(silent=True) or {}
+    delivery_partner_name = str(data.get('deliveryPartnerName', order.delivery_partner or '')).strip() or 'Delivery partner'
+    delivery_partner_email = str(data.get('deliveryPartnerEmail', '')).strip()
+    farmer_name = str(data.get('farmerName', vendor.full_name)).strip() or vendor.full_name
+    farmer_phone = str(data.get('farmerPhone', vendor.phone)).strip() or vendor.phone
+    farmer_city = str(data.get('farmerCity', vendor.city)).strip() or vendor.city
+    farmer_photo = str(data.get('farmerPhoto', vendor.photo or '')).strip()
+
+    result = send_assignment_email(order, delivery_partner_name, delivery_partner_email, farmer_name, farmer_phone, farmer_city, farmer_photo)
+    if result.get('sent'):
+        return jsonify(result), 200
+    return jsonify(result), 200
 
 
 @app.post('/api/reviews')

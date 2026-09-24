@@ -45,7 +45,13 @@ const deliveryPartnerModal = document.getElementById('deliveryPartnerModal');
 const deliveryPartnerForm = document.getElementById('deliveryPartnerForm');
 const deliveryPartnerMessage = document.getElementById('deliveryPartnerMessage');
 const deliveryPartnerPhoto = document.getElementById('deliveryPartnerPhoto');
+const deliveryPartnerEmail = document.getElementById('deliveryPartnerEmail');
 const deliveryPartnerPhotoName = document.getElementById('deliveryPartnerPhotoName');
+const deliveryPartnerSuccess = document.getElementById('deliveryPartnerSuccess');
+const closeDeliveryPartnerSuccessPopup = () => {
+	if (!deliveryPartnerSuccess) return;
+	deliveryPartnerSuccess.classList.remove('open');
+};
 const closeDeliveryPartnerModal = () => {
 	if (!deliveryPartnerModal) return;
 	deliveryPartnerModal.classList.remove('open');
@@ -154,7 +160,7 @@ const renderOrderTracking = orders => {
 	customerTrackingList.innerHTML = orders.map(order => `
 		<article class="customer-tracking-card">
 			<div class="customer-tracking-order"><span class="mono">Order #${escapeHtml(String(order.id))}</span><strong>${escapeHtml(order.productName)}</strong><span class="order-status ${escapeHtml(order.status)}">${escapeHtml(order.status)}</span></div>
-			<div class="customer-tracking-route"><span class="mono">Transportation route</span><strong>${escapeHtml(order.transportationRoute || 'Route will be updated soon')}</strong></div>
+			<div class="customer-tracking-route"><span class="mono">Transport vehicle</span><strong>${escapeHtml(order.transportationRoute || 'Vehicle will be updated soon')}</strong></div>
 			<div class="customer-tracking-partner">
 				${order.deliveryPartnerPhoto ? `<img src="${escapeHtml(order.deliveryPartnerPhoto)}" alt="${escapeHtml(order.deliveryPartner || 'Delivery partner')}">` : '<div class="customer-tracking-avatar">?</div>'}
 				<div><span class="mono">Delivery partner</span><strong>${escapeHtml(order.deliveryPartner || 'Not assigned yet')}</strong><a href="${order.deliveryPartner ? `tel:${escapeHtml(order.deliveryPartnerPhone)}` : '#'}">${escapeHtml(order.deliveryPartnerPhone)}</a><small>${escapeHtml(order.deliveryPartnerAddress)}</small>${order.deliveryPartnerMapUrl ? `<a class="tracking-map-link" href="${escapeHtml(order.deliveryPartnerMapUrl)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>` : '<small class="tracking-pending">Live location will appear after partner check-in.</small>'}</div>
@@ -592,7 +598,7 @@ const loadVendorOrders = async accountId => {
 		const pendingCount = orders.filter(order => order.status === 'pending' && ['cash on delivery', 'upi qr'].includes(order.paymentMethod)).length;
 		vendorOrderBadge.hidden = pendingCount === 0;
 		vendorOrderBadge.textContent = pendingCount;
-		const transportRoutes = ['Local pickup', 'Village route', 'Cold chain route', 'Priority dispatch'];
+		const transportRoutes = ['Truck (for bulk)', 'Non transport vehicle', 'Request agrimart vehicle'];
 		const deliveryPartners = ['AgriKart Riders', 'GreenRoute Logistics', 'FarmLink Express', 'Local Drop'];
 		vendorOrdersList.innerHTML = orders.length ? orders.map(order => {
 			const canConfirmPayment = ['cash on delivery', 'upi qr'].includes(order.paymentMethod);
@@ -618,12 +624,31 @@ const loadVendorOrders = async accountId => {
 				vendorFooterRoute.value = selectedOrder.transportationRoute || '';
 				vendorFooterPartner.value = selectedOrder.deliveryPartner && selectedOrder.deliveryPartner.trim() ? selectedOrder.deliveryPartner : 'Unavailable';
 			};
-			vendorFooterSave.onclick = () => {
+			vendorFooterSave.onclick = async () => {
 				const selectedOrderId = vendorFooterOrder.value;
 				if (!selectedOrderId) return;
 				const routeValue = vendorFooterRoute.value || '';
 				const partnerValue = vendorFooterPartner.value || 'Unavailable';
-				updateVendorOrder(selectedOrderId, null, accountId, routeValue, partnerValue);
+				const partnerProfile = getDeliveryPartnerRegistry().find(partner => normalizeCity(partner.fullName || partner.name || 'Partner') === normalizeCity(partnerValue));
+				const success = await updateVendorOrder(selectedOrderId, null, accountId, routeValue, partnerValue);
+				if (!success) return;
+				const emailResult = await sendAssignmentEmail({
+					orderId: selectedOrderId,
+					partnerName: partnerProfile?.fullName || partnerValue,
+					partnerEmail: partnerProfile?.email || '',
+					farmerName: profileData.name || 'Farmer',
+					farmerPhone: profileData.phone || 'Not shared',
+					farmerCity: profileData.city || 'Not shared',
+					farmerPhoto: profileData.photo || '',
+				});
+				vendorFooterSave.textContent = 'Assigned';
+				vendorFooterSave.disabled = true;
+				showAssignedPartnerSuccess(emailResult?.sent
+					? 'Assigned the partner successfully. The delivery partner received the farmer details by email.'
+					: (emailResult?.preview ? 'Assigned the partner successfully. An assignment email preview was prepared for the delivery partner.' : 'Assigned the partner successfully. The assignment was saved, and the delivery partner email can be configured for sending.'));
+				setTimeout(() => {
+					closeDeliveryPartnerSuccessPopup();
+				}, 2200);
 			};
 		}
 	} catch (error) {
@@ -660,6 +685,39 @@ const loadVendorDashboard = async accountId => {
 	}
 };
 
+const showAssignedPartnerSuccess = (message = 'This order has been assigned to the selected delivery partner.') => {
+	const successPopup = document.getElementById('deliveryPartnerSuccess');
+	const successTitle = document.getElementById('deliveryPartnerSuccessTitle');
+	const successMessage = successPopup?.querySelector('p');
+	if (successTitle) successTitle.textContent = 'Assigned the partner successfully';
+	if (successMessage) successMessage.textContent = message;
+	if (successPopup) successPopup.classList.add('open');
+};
+
+const sendAssignmentEmail = async ({ orderId, partnerName, partnerEmail, farmerName, farmerPhone, farmerCity, farmerPhoto }) => {
+	if (!orderId || !partnerEmail) return { sent: false, preview: null };
+	try {
+		const response = await fetch(`/api/vendor/orders/${encodeURIComponent(orderId)}/assignment-email?accountId=${encodeURIComponent(profileData.id || localStorage.getItem('egriculture-userId') || '')}`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				deliveryPartnerName: partnerName,
+				deliveryPartnerEmail: partnerEmail,
+				farmerName,
+				farmerPhone,
+				farmerCity,
+				farmerPhoto,
+			}),
+		});
+		const result = await response.json();
+		if (!response.ok) throw new Error(result.error || 'The assignment email could not be prepared.');
+		return result;
+	} catch (error) {
+		console.error(error);
+		return { sent: false, preview: null, error: error.message };
+	}
+};
+
 const updateVendorOrder = async (orderId, status, accountId, transportationRoute = '', deliveryPartner = '') => {
 	try {
 		const payload = {};
@@ -670,9 +728,11 @@ const updateVendorOrder = async (orderId, status, accountId, transportationRoute
 		const result = await readJsonResponse(response);
 		if (!response.ok) throw new Error(result.error || 'Unable to update order.');
 		loadVendorOrders(accountId);
-		if (profileData.role === 'vendor') return;
+		if (profileData.role === 'vendor') return true;
+		return true;
 	} catch (error) {
 		vendorOrdersList.innerHTML = `<p class="shop-results-status">${escapeHtml(error.message)}</p>`;
+		return false;
 	}
 };
 
@@ -884,20 +944,20 @@ itemForm.addEventListener('submit', async event => {
 });
 
 document.addEventListener('keydown', event => {
-	if (event.key === 'Escape') {
-		itemModal.classList.remove('open');
-		profileEditModal.classList.remove('open');
-		shopProductsModal.classList.remove('open');
-		if (customerStoresPage.classList.contains('active')) showCustomerPage('customerHome');
-	}
-	if (event.key === 'Backspace' && shopProductsModal.classList.contains('open') && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+	const isTyping = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '');
+	if (event.key === 'Backspace' && shopProductsModal.classList.contains('open') && !isTyping) {
 		event.preventDefault();
 		shopProductsModal.classList.remove('open');
 		window.scrollTo(0, 0);
+		return;
 	}
-	if (event.key === 'Backspace' && customerStoresPage.classList.contains('active') && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
-		event.preventDefault();
-		showCustomerPage('customerHome');
+	if (event.key === 'Backspace' && !isTyping) {
+		itemModal.classList.remove('open');
+		profileEditModal.classList.remove('open');
+		if (closeActiveCustomerPage()) {
+			event.preventDefault();
+			return;
+		}
 	}
 });
 renderItems();
@@ -1984,12 +2044,26 @@ const playPageTransition = () => {
 	pageTransition.classList.add('active');
 };
 
-const showCustomerPage = targetId => {
+const showCustomerPage = (targetId, options = {}) => {
+	const { skipTransition = false } = options;
 	const homeSection = document.querySelector('.customer-home-content');
 	const targetPage = document.getElementById(targetId);
 	if (!targetPage || !homeSection) return;
-	history.replaceState(null, '', `#${targetId}`);
-	playPageTransition();
+	const targetHash = `#${targetId}`;
+	if (window.location.hash !== targetHash) {
+		history.pushState(null, '', targetHash);
+	}
+	if (!skipTransition) playPageTransition();
+	const customerSectionPages = [
+		customerStoresPage,
+		customerPreferencePage,
+		customerOrganicPage,
+		customerBestSellersPage,
+		customerOffersPage,
+		customerNearbyPage,
+		customerCartPage,
+		customerReportPage
+	];
 	const isOffersPage = targetId === 'customerOffersPage';
 	const isStoresPage = targetId === 'customerStoresPage';
 	const isPreferencePage = targetId === 'customerPreferencePage';
@@ -2000,15 +2074,11 @@ const showCustomerPage = targetId => {
 	const isReportPage = targetId === 'customerReport';
 	const isHomeView = targetId === 'customerHome';
 	homeSection.style.display = (isOffersPage || isStoresPage || isPreferencePage || isOrganicPage || isBestSellersPage || isNearbyPage || isCartPage || isReportPage) ? 'none' : 'grid';
-	if (customerStoresPage) customerStoresPage.classList.toggle('active', isStoresPage);
-	if (customerPreferencePage) customerPreferencePage.classList.toggle('active', isPreferencePage);
-	if (customerOrganicPage) customerOrganicPage.classList.toggle('active', isOrganicPage);
-	if (customerBestSellersPage) customerBestSellersPage.classList.toggle('active', isBestSellersPage);
-	if (customerOffersPage) customerOffersPage.classList.toggle('active', isOffersPage);
-	if (customerNearbyPage) customerNearbyPage.classList.toggle('active', isNearbyPage);
+	customerSectionPages.forEach(page => {
+		if (!page) return;
+		page.classList.toggle('active', page.id === targetId);
+	});
 	if (isNearbyPage) loadNearbyShops();
-	if (customerCartPage) customerCartPage.classList.toggle('active', isCartPage);
-	if (customerReportPage) customerReportPage.classList.toggle('active', isReportPage);
 	if (targetId === 'customerReport' && customerChatbotMessages && customerChatbotChoices && customerCommentForm && customerBugForm && customerCustomerForm) {
 		customerCommentForm.classList.remove('visible');
 		customerCommentForm.reset();
@@ -2043,6 +2113,26 @@ const showCustomerPage = targetId => {
 	}, 430);
 };
 
+const getActiveCustomerPage = () => document.querySelector('.customer-stores-page.active, .customer-preference-page.active, .customer-organic-page.active, .customer-best-sellers-page.active, .customer-offers-page.active, .customer-nearby-page.active, .customer-cart-page.active, .customer-report-page.active');
+
+const closeActiveCustomerPage = () => {
+	const activePage = getActiveCustomerPage();
+	if (!activePage) return false;
+	const closeButton = activePage.querySelector('.section-close');
+	showCustomerPage(closeButton ? (closeButton.dataset.pageTarget || 'customerHome') : 'customerHome', { skipTransition: true });
+	return true;
+};
+
+window.addEventListener('popstate', () => {
+	const hash = (window.location.hash || '#customerHome').replace('#', '');
+	const validCustomerPages = ['customerHome', 'customerStoresPage', 'customerPreferencePage', 'customerOrganicPage', 'customerBestSellersPage', 'customerNearbyPage', 'customerOffersPage', 'customerCart', 'customerReport'];
+	if (validCustomerPages.includes(hash)) {
+		showCustomerPage(hash, { skipTransition: true });
+		return;
+	}
+	showCustomerPage('customerHome', { skipTransition: true });
+});
+
 renderCustomerOffers();
 
 pageTransition.addEventListener('animationend', () => {
@@ -2056,6 +2146,13 @@ customerNavLinks.forEach(link => {
 	link.addEventListener('click', event => {
 		event.preventDefault();
 		showCustomerPage(hash.replace('#', ''));
+	});
+});
+
+document.querySelectorAll('.section-close').forEach(button => {
+	button.addEventListener('click', event => {
+		event.preventDefault();
+		showCustomerPage(button.dataset.pageTarget || 'customerHome', { skipTransition: true });
 	});
 });
 
@@ -2095,29 +2192,52 @@ const getDeliveryPartnerRegistry = () => {
 	}
 };
 const renderPartnerSelectOptions = () => {
-	if (!vendorFooterPartner) return;
+	if (!vendorFooterPartner || !vendorFooterRoute) return;
 	const farmerCity = normalizeCity(profileData.city || '');
 	const filterMode = vendorFooterPartnerFilter?.value || 'all';
+	const selectedVehicle = vendorFooterRoute.value;
 	const partners = getDeliveryPartnerRegistry();
 	const filteredPartners = partners.filter(partner => {
+		const matchesVehicle = !selectedVehicle || normalizeCity(partner.name || '') === normalizeCity(selectedVehicle);
+		if (!matchesVehicle) return false;
 		if (filterMode !== 'nearby') return true;
 		if (!farmerCity) return true;
 		return normalizeCity(partner.city || '') === farmerCity || normalizeCity(extractPartnerCity(partner.address || '')) === farmerCity;
 	});
 	const previousValue = vendorFooterPartner.value;
-	const options = ['<option value="Unavailable">Unavailable</option>'];
-	filteredPartners.forEach(partner => {
-		const cityText = partner.city ? ` · ${partner.city}` : '';
-		options.push(`<option value="${escapeHtml(partner.name)}">${escapeHtml(partner.name)}${escapeHtml(cityText)}</option>`);
-	});
-	vendorFooterPartner.innerHTML = options.join('');
-	if (filteredPartners.some(partner => partner.name === previousValue) || previousValue === 'Unavailable') {
-		vendorFooterPartner.value = previousValue;
-	} else if (filteredPartners.length) {
-		vendorFooterPartner.value = filteredPartners[0].name;
-	} else {
-		vendorFooterPartner.value = 'Unavailable';
+	if (!filteredPartners.length) {
+		vendorFooterPartner.innerHTML = '<option value="">None registered yet</option>';
+		vendorFooterPartner.value = '';
+		return;
 	}
+	const options = filteredPartners.map(partner => `<option value="${escapeHtml(partner.fullName || partner.name || 'Partner')}">${escapeHtml(partner.fullName || partner.name || 'Partner')}</option>`).join('');
+	vendorFooterPartner.innerHTML = options;
+	const selectedPartnerName = previousValue && filteredPartners.some(partner => (partner.fullName || partner.name) === previousValue) ? previousValue : (filteredPartners[0].fullName || filteredPartners[0].name);
+	vendorFooterPartner.value = selectedPartnerName;
+};
+const openPartnerDetailModal = partner => {
+	const modal = document.getElementById('partnerDetailModal');
+	if (!modal || !partner) return;
+	const photo = document.getElementById('partnerDetailPhoto');
+	const name = document.getElementById('partnerDetailName');
+	const phone = document.getElementById('partnerDetailPhone');
+	const city = document.getElementById('partnerDetailCity');
+	const vehicle = document.getElementById('partnerDetailVehicle');
+	const address = document.getElementById('partnerDetailAddress');
+	if (photo) {
+		photo.src = partner.photo || 'placeholder.jpg';
+		photo.alt = `${partner.fullName || partner.name || 'Delivery partner'} profile`;
+	}
+	if (name) name.textContent = partner.fullName || partner.name || 'Unknown partner';
+	if (phone) phone.textContent = partner.phone || 'Not provided';
+	if (city) city.textContent = partner.city || 'Not provided';
+	if (vehicle) vehicle.textContent = partner.name || 'Not provided';
+	if (address) address.textContent = partner.address || 'Not provided';
+	modal.classList.add('open');
+};
+const closePartnerDetailModal = () => {
+	const modal = document.getElementById('partnerDetailModal');
+	if (modal) modal.classList.remove('open');
 };
 deliveryPartnerLink?.addEventListener('click', event => {
 	event.preventDefault();
@@ -2125,8 +2245,18 @@ deliveryPartnerLink?.addEventListener('click', event => {
 });
 
 document.getElementById('closeDeliveryPartner')?.addEventListener('click', closeDeliveryPartnerModal);
+document.getElementById('closePartnerDetail')?.addEventListener('click', closePartnerDetailModal);
+document.getElementById('closeDeliveryPartnerSuccess')?.addEventListener('click', () => {
+	closeDeliveryPartnerSuccessPopup();
+});
+document.getElementById('finishDeliveryPartnerSignup')?.addEventListener('click', () => {
+	closeDeliveryPartnerSuccessPopup();
+});
 deliveryPartnerModal?.addEventListener('click', event => {
 	if (event.target === deliveryPartnerModal) closeDeliveryPartnerModal();
+});
+document.getElementById('partnerDetailModal')?.addEventListener('click', event => {
+	if (event.target === document.getElementById('partnerDetailModal')) closePartnerDetailModal();
 });
 deliveryPartnerPhoto?.addEventListener('change', () => {
 	deliveryPartnerPhotoName.textContent = deliveryPartnerPhoto.files[0]?.name || 'No photo selected';
@@ -2136,9 +2266,10 @@ deliveryPartnerForm?.addEventListener('submit', event => {
 	event.preventDefault();
 	const name = document.getElementById('deliveryPartnerName').value.trim();
 	const phone = document.getElementById('deliveryPartnerPhone').value.trim();
+	const email = document.getElementById('deliveryPartnerEmail').value.trim();
 	const address = document.getElementById('deliveryPartnerAddress').value.trim();
 	const option = document.getElementById('deliveryPartnerOption').value;
-	if (!name || !phone || !address || !option) {
+	if (!name || !phone || !email || !address || !option) {
 		deliveryPartnerMessage.textContent = 'Please complete all fields to join.';
 		deliveryPartnerMessage.classList.add('show');
 		return;
@@ -2149,6 +2280,7 @@ deliveryPartnerForm?.addEventListener('submit', event => {
 		name: option,
 		city: partnerCity,
 		phone,
+		email,
 		address,
 		photo: deliveryPartnerPhoto.files && deliveryPartnerPhoto.files[0] ? URL.createObjectURL(deliveryPartnerPhoto.files[0]) : '',
 		fullName: name,
@@ -2165,10 +2297,29 @@ deliveryPartnerForm?.addEventListener('submit', event => {
 	deliveryPartnerMessage.classList.add('show');
 	deliveryPartnerForm.reset();
 	deliveryPartnerPhotoName.textContent = 'No photo selected';
-	setTimeout(closeDeliveryPartnerModal, 1800);
+	if (deliveryPartnerSuccess) {
+		const successText = document.querySelector('#deliveryPartnerSuccess p');
+		if (successText) {
+			successText.textContent = option === 'Request agrimart vehicle'
+				? 'We will soon provide you with vehicle.'
+				: 'We will reach out to you soon.';
+		}
+		deliveryPartnerSuccess.classList.add('open');
+	}
+	setTimeout(() => {
+		closeDeliveryPartnerModal();
+		closeDeliveryPartnerSuccessPopup();
+	}, 2200);
 });
 
 vendorFooterPartnerFilter?.addEventListener('change', renderPartnerSelectOptions);
+vendorFooterRoute?.addEventListener('change', renderPartnerSelectOptions);
+vendorFooterPartner?.addEventListener('change', () => {
+	if (!vendorFooterPartner.value || vendorFooterPartner.value === 'None registered yet') return;
+	const savedPartners = getDeliveryPartnerRegistry();
+	const selectedPartner = savedPartners.find(partner => normalizeCity(partner.fullName || partner.name || 'Partner') === normalizeCity(vendorFooterPartner.value));
+	if (selectedPartner) openPartnerDetailModal(selectedPartner);
+});
 
 customerAccountToggle?.addEventListener('click', () => {
 	const isOpen = customerAccountOptions.classList.toggle('open');

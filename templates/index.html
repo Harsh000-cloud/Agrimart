@@ -92,27 +92,32 @@
 				</article>
 			</section>
 			<section class="customer-stores-page" id="customerStoresPage" aria-label="All local stores">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="customer-offers-header">
 					<div><span class="mono">The neighborhood</span><h2>All stores</h2></div>
 				</div>
 				<div class="all-stores-list" id="allStoresList" aria-live="polite"><p class="shop-results-status">Loading local shops...</p></div>
 			</section>
 			<section class="customer-preference-page" id="customerPreferencePage" aria-label="Recommended products">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="customer-offers-header">
 					<div><span class="mono">Based on your orders</span><h2>Your picks</h2><p>Similar products from other local stores.</p></div>
 				</div>
 				<div class="customer-preference-grid" id="customerPreferencePageList" aria-live="polite"><p class="shop-results-status">Try buying on our store to get recommendations.</p></div>
 			</section>
 			<section class="customer-organic-page" id="customerOrganicPage" aria-label="Organic products">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="customer-offers-header"><div><span class="mono">Grown with care</span><h2>Organic picks</h2><p>Explore organic picks and stay even more healthy.</p></div></div>
 				<div class="customer-preference-grid organic-product-page-list" id="organicProductPageList" aria-live="polite"><p class="shop-results-status">Loading organic products...</p></div>
 			</section>
 			<section class="customer-best-sellers-page" id="customerBestSellersPage" aria-label="Best sellers">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close best sellers and return home">&times;</button>
 				<div class="customer-offers-header"><div><span class="mono">Loved by customers</span><h2>Best sellers</h2><p>Farmers and products with the strongest sales history.</p></div></div>
 				<div class="customer-preference-grid best-seller-page-list" id="bestSellerPageList" aria-live="polite"><p class="shop-results-status">Loading best sellers...</p></div>
 			</section>
 
 			<section class="customer-offers-page" id="customerOffersPage" aria-label="Customer offers page">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="customer-offers-header">
 					<div>
 						<span class="mono">Today</span>
@@ -122,6 +127,7 @@
 				<div class="customer-offers-list" id="customerOffersList" aria-live="polite"></div>
 			</section>
 			<section class="customer-nearby-page" id="customerNearbyPage" aria-label="Customer nearby page">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="customer-offers-header">
 					<div>
 						<span class="mono">Around you</span>
@@ -132,6 +138,7 @@
 				<div class="customer-nearby-list" id="nearbyShopsList" aria-live="polite"><p class="shop-results-status">Sign in to discover nearby shops.</p></div>
 			</section>
 			<section class="customer-cart-page" id="customerCart" aria-label="Customer cart page">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="customer-offers-header">
 					<div>
 						<span class="mono">Your bag</span>
@@ -159,6 +166,7 @@
 				</div>
 			</section>
 			<section class="customer-report-page report-view" id="customerReport" aria-label="Customer report page">
+				<button class="section-close" type="button" data-page-target="customerHome" aria-label="Close page and return home">&times;</button>
 				<div class="report-heading"><div><div class="mono board-kicker">Support desk</div><h2 id="customerReportTitle">Report a problem</h2><p>Tell us what happened and we will help route it.</p></div></div>
 				<div class="chatbot-shell"><div class="chatbot-messages" id="customerChatbotMessages"></div><div class="chatbot-choices" id="customerChatbotChoices"><button type="button" data-question="bug">Report a bug</button><button type="button" data-question="spam">Report spam</button><button type="button" data-question="customer">Report a customer</button><button type="button" data-question="other">Any other</button></div><form class="comment-form" id="customerCommentForm"><label class="mono" for="customerReportComment">Your comment</label><textarea id="customerReportComment" rows="4" placeholder="Tell us what happened..." required></textarea><button class="submit-form mono" type="submit">Send comment <span>↗</span></button></form><form class="bug-form" id="customerBugForm"><label class="mono" for="customerBugComment">Bug details</label><textarea id="customerBugComment" rows="4" placeholder="Tell us what went wrong..." required></textarea><label class="mono" for="customerBugScreenshot">Screenshot</label><label class="screenshot-upload" for="customerBugScreenshot"><span class="screenshot-icon">+</span><span id="customerBugScreenshotName">Add a screenshot</span><input id="customerBugScreenshot" type="file" accept="image/*" required></label><button class="submit-form mono" type="submit">Send bug report <span>↗</span></button></form><form class="customer-form" id="customerCustomerForm"><label class="mono" for="customerReportCustomerName">Customer name</label><input id="customerReportCustomerName" type="text" placeholder="Enter customer name" required><label class="mono" for="customerReportCustomerPhone">Customer phone number</label><input id="customerReportCustomerPhone" type="tel" placeholder="Enter phone number" required><label class="mono" for="customerReportCustomerComment">What happened?</label><textarea id="customerReportCustomerComment" rows="4" placeholder="Describe what happened..." required></textarea><button class="submit-form mono" type="submit">Send customer report <span>↗</span></button></form></div>
 			</section>
@@ -259,10 +267,10 @@
 					<div class="vendor-order-footer-header"><span class="mono">Logistics</span><h3>Assign delivery partner</h3></div>
 					<div class="vendor-order-footer-body">
 						<div class="vendor-order-field vendor-order-picker"><label class="mono" for="vendorFooterOrder">Order</label><select id="vendorFooterOrder"><option value="">No order selected</option></select></div>
-						<div class="vendor-order-field"><label class="mono" for="vendorFooterRoute">Transportation route</label><select id="vendorFooterRoute"><option value="">Select route</option><option>Local pickup</option><option>Village route</option><option>Cold chain route</option><option>Priority dispatch</option></select></div>
+						<div class="vendor-order-field"><label class="mono" for="vendorFooterRoute">Transport vehicle</label><select id="vendorFooterRoute"><option value="">Select vehicle</option><option>Truck (for bulk)</option><option>Non transport vehicle</option><option>Request agrimart vehicle</option></select></div>
 						<div class="vendor-order-field"><label class="mono" for="vendorFooterPartnerFilter">Delivery filter</label><select id="vendorFooterPartnerFilter"><option value="all">All</option><option value="nearby">Nearby</option></select></div>
 						<div class="vendor-order-field"><label class="mono" for="vendorFooterPartner">Assign delivery partner</label><select id="vendorFooterPartner"><option value="Unavailable" selected>Unavailable</option></select></div>
-						<button type="button" class="vendor-order-logistics-button" id="vendorFooterSave">Save logistics</button>
+						<button type="button" class="vendor-order-logistics-button" id="vendorFooterSave">Assign</button>
 					</div>
 				</div>
 			</section>
@@ -337,6 +345,7 @@
 	<div class="confirm-payment-dialog" id="confirmPaymentDialog" role="dialog" aria-modal="true" aria-labelledby="confirmPaymentTitle"><div class="confirm-payment-card"><button class="payment-success-close" id="closeConfirmPayment" type="button" aria-label="Close confirmation">&times;</button><div class="mono">Final check</div><h2 id="confirmPaymentTitle">Are you sure?</h2><p>Confirm your payment and delivery details to place this order.</p><div class="confirm-payment-actions"><button class="submit-form mono" id="confirmPaymentYes" type="button">Yes, confirm <span>↗</span></button><button class="secondary-form mono" id="confirmPaymentNo" type="button">No, go back</button></div></div></div>
 	<div class="qr-viewer" id="qrViewer" role="dialog" aria-modal="true" aria-label="Expanded QR code"><button class="qr-viewer-close" id="closeQrViewer" type="button" aria-label="Close QR code">&times;</button><img id="qrViewerImage" alt="Expanded vendor UPI payment QR code"></div>
 	<div class="payment-success" id="paymentSuccess" role="dialog" aria-modal="true" aria-labelledby="paymentSuccessTitle"><div class="payment-success-card"><button class="payment-success-close" id="closePaymentSuccess" type="button" aria-label="Close order confirmation">&times;</button><div class="success-check" aria-hidden="true">&#10003;</div><div class="mono">Payment received</div><h2 id="paymentSuccessTitle">Payment successful.</h2><p>Your order has been added to your order history.</p><div class="review-prompt" id="reviewPrompt"><div class="mono">How was this product?</div><div class="review-stars-input" id="reviewStarsInput" role="group" aria-label="Choose a rating"><button type="button" data-rating="1" aria-label="1 star">&#9733;</button><button type="button" data-rating="2" aria-label="2 stars">&#9733;</button><button type="button" data-rating="3" aria-label="3 stars">&#9733;</button><button type="button" data-rating="4" aria-label="4 stars">&#9733;</button><button type="button" data-rating="5" aria-label="5 stars">&#9733;</button></div><textarea id="reviewComment" rows="3" placeholder="Share your experience..." maxlength="1000"></textarea><p class="form-message" id="reviewMessage"></p><button class="submit-form mono" id="submitReview" type="button">Post review <span>↗</span></button></div><button class="submit-form mono" id="viewOrderHistory" type="button">View order history <span>↗</span></button></div></div>
+	<div class="payment-success" id="deliveryPartnerSuccess" role="dialog" aria-modal="true" aria-labelledby="deliveryPartnerSuccessTitle"><div class="payment-success-card"><button class="payment-success-close" id="closeDeliveryPartnerSuccess" type="button" aria-label="Close success popup">&times;</button><div class="success-check" aria-hidden="true">&#10003;</div><div class="mono">Registration</div><h2 id="deliveryPartnerSuccessTitle">Successfully signed up</h2><p>We will reach out to you soon.</p><button class="submit-form mono" id="finishDeliveryPartnerSignup" type="button">Done <span>↗</span></button></div></div>
 	<div class="cart-notice" id="cartNotice" role="status" aria-live="polite"></div>
 	<div class="modal-backdrop" id="profileEditModal" role="dialog" aria-modal="true" aria-labelledby="profileEditTitle">
 		<div class="modal profile-edit-modal"><div class="modal-header"><div><div class="mono">Private settings</div><h2 id="profileEditTitle">Update your profile.</h2></div><button class="close-modal" id="closeProfileEdit" aria-label="Close profile settings">&times;</button></div><form class="account-form profile-edit-form" id="profileEditForm"><div class="field full"><label class="mono" for="editName">Change name</label><input id="editName" name="editName" type="text" placeholder="Your name"></div><div class="field full"><label class="mono" for="editEmail">Change email</label><input id="editEmail" name="editEmail" type="email" pattern=".+@gmail\.com$" placeholder="you@gmail.com"></div><div class="field"><label class="mono" for="editPhone">Change number</label><input id="editPhone" name="editPhone" type="tel" placeholder="Phone number"></div><div class="field"><label class="mono" for="editCity">Change city</label><input id="editCity" name="editCity" type="text" placeholder="Your city"></div><div class="field full"><label class="mono" for="editVendorAddress">Vendor address</label><input id="editVendorAddress" name="editVendorAddress" type="text" placeholder="Your storefront address"></div><div class="field full"><label class="mono" for="editPassword">Change password</label><input id="editPassword" name="editPassword" type="password" minlength="8" placeholder="New password"></div><div class="field full photo-field"><span class="mono">Change photo</span><label class="photo-upload" for="editPhoto"><span class="bag-icon" aria-hidden="true"></span><span class="photo-upload-copy"><strong>Choose a new photo</strong><small id="editPhotoName">Leave unchanged if not replacing</small></span><input id="editPhoto" name="editPhoto" type="file" accept="image/*"></label></div><div class="field full photo-field"><span class="mono">Replace UPI QR</span><label class="photo-upload" for="editUpiQr"><span class="bag-icon" aria-hidden="true"></span><span class="photo-upload-copy"><strong>Choose a new QR code photo</strong><small id="editUpiQrName">Leave unchanged if not replacing</small></span><input id="editUpiQr" name="editUpiQr" type="file" accept="image/*"></label></div><p class="form-message" id="profileEditMessage"></p><button class="submit-form mono" type="submit">Save changes <span>↗</span></button></form></div>
@@ -347,12 +356,28 @@
 			<form class="delivery-partner-form" id="deliveryPartnerForm">
 				<div class="field"><label class="mono" for="deliveryPartnerName">Full name</label><input id="deliveryPartnerName" name="deliveryPartnerName" type="text" placeholder="Your name" required></div>
 				<div class="field"><label class="mono" for="deliveryPartnerPhone">Phone number</label><input id="deliveryPartnerPhone" name="deliveryPartnerPhone" type="tel" placeholder="Phone number" required></div>
+				<div class="field"><label class="mono" for="deliveryPartnerEmail">Email address</label><input id="deliveryPartnerEmail" name="deliveryPartnerEmail" type="email" placeholder="you@gmail.com" required></div>
 				<div class="field full"><label class="mono" for="deliveryPartnerAddress">Address</label><textarea id="deliveryPartnerAddress" name="deliveryPartnerAddress" rows="3" placeholder="House number, street, area, city" required></textarea></div>
 				<div class="field full photo-field"><span class="mono">Your photo</span><label class="photo-upload" for="deliveryPartnerPhoto"><span class="bag-icon" aria-hidden="true"></span><span class="photo-upload-copy"><strong>Choose a photo</strong><small id="deliveryPartnerPhotoName">No photo selected</small></span><input id="deliveryPartnerPhoto" name="deliveryPartnerPhoto" type="file" accept="image/*" required></label></div>
-				<div class="field full"><label class="mono" for="deliveryPartnerOption">Service option</label><select id="deliveryPartnerOption" name="deliveryPartnerOption" required><option value="">Choose an option</option><option>AgriKart Riders</option><option>GreenRoute Logistics</option><option>FarmLink Express</option><option>Local Drop</option></select></div>
+				<div class="field full"><label class="mono" for="deliveryPartnerOption">Select vehicle</label><select id="deliveryPartnerOption" name="deliveryPartnerOption" required><option value="">Select vehicle</option><option>Truck (for bulk)</option><option>Non transport vehicle</option><option>Request agrimart vehicle</option></select></div>
 				<p class="form-message" id="deliveryPartnerMessage"></p>
 				<button class="submit-form mono" type="submit">Join as delivery partner <span>↗</span></button>
 			</form>
+		</div>
+	</div>
+	<div class="modal-backdrop" id="partnerDetailModal" role="dialog" aria-modal="true" aria-labelledby="partnerDetailTitle">
+		<div class="modal partner-detail-modal">
+			<div class="modal-header"><div><div class="mono">Registered partner</div><h2 id="partnerDetailTitle">Delivery partner details</h2></div><button class="close-modal" id="closePartnerDetail" aria-label="Close partner details">&times;</button></div>
+			<div class="partner-detail-content">
+				<img id="partnerDetailPhoto" class="partner-detail-photo" src="" alt="Delivery partner photo">
+				<div class="partner-detail-main">
+					<div class="partner-detail-row"><span class="mono">Full name</span><strong id="partnerDetailName">-</strong></div>
+					<div class="partner-detail-row"><span class="mono">Phone number</span><strong id="partnerDetailPhone">-</strong></div>
+					<div class="partner-detail-row"><span class="mono">City</span><strong id="partnerDetailCity">-</strong></div>
+					<div class="partner-detail-row"><span class="mono">Vehicle</span><strong id="partnerDetailVehicle">-</strong></div>
+					<div class="partner-detail-row"><span class="mono">Address</span><strong id="partnerDetailAddress">-</strong></div>
+				</div>
+			</div>
 		</div>
 	</div>
 	<div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="formTitle">
